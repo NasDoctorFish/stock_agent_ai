@@ -19,3 +19,10 @@ Format: problem -> evidence -> decision -> outcome. Major problems only.
 - **Evidence:** `factor_ic` harness, 189 monthly dates, 56 stocks: old live-style 0.013, 12-1 momentum 0.042 (t 2.35), 12-1 minus 0.25/0.5 z(vol) 0.039/0.035 (vol adds nothing). Telegram: bot token and chat ID valid, HTTP 400 "can't parse entities" because Markdown mode rejects `_`/`*` in report text. Backtest 2012-2025 research DB: new CAGR 27.2% / Sharpe 0.93 vs old 29.9% / 1.10 — within noise (old engine formula was already ~12m momentum, IC 0.041); backtest return is not the criterion.
 - **Decision:** one shared `core/scoring.py` (12-1 momentum z-score) used by engine, StockDataAnalyst and DecisionMaker; dropped vol/drawdown/fundamental/news terms (no measured edge or no PIT data). Telegram retries plain text on parse error. `send_report` 3h -> 12h. Plunge Detector (only config + Node receiver survived; poller lost) rebuilt as optional `src/plunge/` + `/api/plunge/*` + `PLUNGE_ENABLED=1` job. `ai_platform` -> `stock_ml`.
 - **Outcome:** tests 9 + 7 pass; Telegram and Discord test messages delivered. Not done: KR decision maker still on old formula; holding buffer not built; running daemon (pid at time of work) needs restart to pick up changes.
+
+
+## 2026-12-28 — Plunge detector alert controls
+- **Problem:** daemon monitored only static stocks using daily bars, no live Telegram settings, and cooldown could re-alert an unchanged breach.
+- **Evidence:** inspected detector, config, scheduler and sender on main (3005588); Telegram sender was outbound-only.
+- **Decision:** use intraday quote freshness and per-market sessions, expand configured universe, persist controls and episodes, add standalone/dispatcher-compatible /plunge commands, keep buying plans documentation-only.
+- **Outcome:** four new isolated unittest cases and two existing detector tests passed using synthetic data; compile checks passed. Live data provider, Telegram deployment and complete exchange catalogs unverified. No order code changed.
