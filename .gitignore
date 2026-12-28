@@ -61,3 +61,6 @@ src/ai_platform/jobs/
 
 # Research DB (rebuild with src/research/backfill_*.py)
 data/research/
+
+# Local plunge operational settings, market universe and alert records
+data/plunge/

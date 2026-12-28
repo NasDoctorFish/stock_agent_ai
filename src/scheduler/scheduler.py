@@ -40,7 +40,7 @@ import signal
 import sys
 import time
 import traceback
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -240,15 +240,30 @@ def job_send_report(pipeline: SchedulerPipeline) -> None:
         pipeline.consecutive_errors += 1
 
 
+from threading import Lock
+_plunge_job_lock = Lock()
+_plunge_last_run = float("-inf")
+
+
 def job_plunge_scan(pipeline: SchedulerPipeline) -> None:
-    """Optional Plunge Detector poll (PLUNGE_ENABLED=1)."""
+    """Minute heartbeat; runtime config determines when a scan is due."""
+    global _plunge_last_run
+    if not _plunge_job_lock.acquire(blocking=False):
+        return
     try:
+        from plunge.config import load_runtime_config
         from plunge.detector import scan
-        new = scan()
+        cfg = load_runtime_config()
+        if not cfg.enabled or time.monotonic() - _plunge_last_run < cfg.poll_interval_minutes * 60:
+            return
+        _plunge_last_run = time.monotonic()
+        new = scan(cfg)
         if new:
             pipeline.logger.info(f"[JOB] plunge_scan — {len(new)} new alert(s)")
     except Exception as exc:
         pipeline.logger.error(f"[JOB] plunge_scan failed: {exc}")
+    finally:
+        _plunge_job_lock.release()
 
 
 def job_daily_report(pipeline: SchedulerPipeline) -> None:
@@ -312,12 +327,11 @@ def run_with_apscheduler(pipeline: SchedulerPipeline) -> None:
         args=[pipeline], id="kr_analysis", name="KR Analysis",
         max_instances=1, coalesce=True,
     )
-    if os.getenv("PLUNGE_ENABLED") == "1":
-        from plunge.config import load_watchlist_config
-        sched.add_job(
-            job_plunge_scan, IntervalTrigger(minutes=load_watchlist_config().poll_interval_minutes),
-            args=[pipeline], id="plunge_scan", name="Plunge scan",
-        )
+    sched.add_job(
+        job_plunge_scan, IntervalTrigger(minutes=1),
+        args=[pipeline], id="plunge_scan", name="Plunge scan",
+        max_instances=1, coalesce=True, next_run_time=datetime.now(timezone.utc),
+    )
     sched.add_job(
         job_send_report, IntervalTrigger(hours=12),
         args=[pipeline], id="send_report", name="12h Report",
@@ -374,9 +388,7 @@ def run_with_sleep_loop(pipeline: SchedulerPipeline) -> None:
         "send_report":   12 * 3600,
     }
 
-    if os.getenv("PLUNGE_ENABLED") == "1":
-        from plunge.config import load_watchlist_config
-        INTERVALS["plunge_scan"] = load_watchlist_config().poll_interval_minutes * 60
+    INTERVALS["plunge_scan"] = 60
 
     last_run: Dict[str, float] = {k: 0.0 for k in INTERVALS}
     last_daily_report_slot: Optional[str] = None  # "YYYY-MM-DD-HH", one entry per fired slot
@@ -477,3 +489,4 @@ def start_daemon() -> None:
 
 if __name__ == "__main__":
     start_daemon()
+

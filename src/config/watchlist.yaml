@@ -31,3 +31,21 @@ tickers:
   - symbol: 207940.KS  # Samsung Biologics
   - symbol: 105560.KS  # KB Financial Group
   - symbol: 015760.KS  # KEPCO
+
+  # Major indices (Yahoo Finance symbols)
+  - {symbol: "^GSPC", group: INDEX}
+  - {symbol: "^NDX", group: INDEX}
+  - {symbol: "^DJI", group: INDEX}
+  - {symbol: "^RUT", group: INDEX}
+  - {symbol: "^KS11", group: INDEX}
+  - {symbol: "^KQ11", group: INDEX}
+  - {symbol: "^KS200", group: INDEX}
+  - {symbol: "^N225", group: INDEX}
+  - {symbol: "^HSI", group: INDEX}
+  - {symbol: "^STOXX50E", group: INDEX}
+
+  # ETFs
+  - {symbol: VOO, group: ETF}
+  - {symbol: SPY, group: ETF}
+  - {symbol: QQQ, group: ETF}
+  - {symbol: SCHD, group: ETF}
